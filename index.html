@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1216">
+<title>GP-5 Remote</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #181d24; --line: #2a313b; --text: #e8ecf1; --muted: #9aa4b2;
+    --ok: #3ccf8e; --warn: #f2b84b; --bad: #ef5a5a; --accent: #5aa9ef; --on: #1f6f4c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
+  main { max-width: 720px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); }
+  button { font: inherit; color: var(--text); background: #222a34; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+  button:active:not(:disabled) { transform: scale(.98); filter: brightness(1.2); }
+  button:disabled { opacity: .4; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .status { color: var(--muted); font-size: 14px; margin: 0 0 10px; min-height: 20px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .connect { padding: 14px; font-size: 17px; font-weight: 600; background: var(--accent); border-color: var(--accent); color: #07121d; }
+  .small { padding: 12px; font-size: 15px; }
+  .alert { border-color: var(--bad); color: #ffd1d1; }
+  .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px; }
+  .presetbar { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; align-items: stretch; }
+  .presetbar button { font-size: 30px; font-weight: 700; min-height: 84px; }
+  .current { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0b0e12; border: 1px solid var(--line); border-radius: 12px; }
+  .current .num { font-size: 46px; font-weight: 800; line-height: 1; }
+  .current .cap { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .favs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .fav { min-height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .fav .k { font-size: 26px; font-weight: 800; }
+  .fav .p { font-size: 13px; color: var(--muted); }
+  .fav.active { border-color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+  .jump { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+  .jump input { font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #0b0e12; color: var(--text); -webkit-user-select: text; user-select: text; }
+  .jump button { padding: 0 22px; font-weight: 600; }
+  .fx { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  @media (max-width: 420px) { .fx { grid-template-columns: repeat(3, 1fr); } }
+  .fxbtn { min-height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .fxbtn .n { font-size: 18px; font-weight: 800; }
+  .fxbtn .s { font-size: 12px; color: var(--muted); }
+  .fxbtn.on { background: var(--on); border-color: var(--ok); }
+  .fxbtn.on .s { color: #c9f5df; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  details summary { color: var(--muted); cursor: pointer; }
+  label.chk { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font-size: 14px; margin-top: 8px; }
+  #log { margin-top: 10px; height: 180px; overflow: auto; background: #0b0e12; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #c7d0db; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1>GP-5 Remote</h1>
+  </header>
+
+  <div class="card alert" id="unsupported" hidden></div>
+
+  <section class="card">
+    <p class="status" id="status">Not connected. On the GP-5, hold PARA until the Bluetooth icon blinks, then tap Connect.</p>
+    <div class="row">
+      <button class="connect" id="connect">Connect GP-5</button>
+      <button class="small" id="usb" hidden>USB cable</button>
+      <button class="small" id="disconnect" disabled>Disconnect</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <p class="label">Preset</p>
+    <div class="presetbar">
+      <button id="prev" aria-label="Previous preset">&#9664;</button>
+      <div class="current"><div class="num" id="curNum">&ndash;</div><div class="cap" id="curCap">not selected yet</div></div>
+      <button id="next" aria-label="Next preset">&#9654;</button>
+    </div>
+    <div class="favs" id="favs"></div>
+    <div class="jump">
+      <input id="jumpIn" type="number" inputmode="numeric" min="0" max="99" placeholder="Go to preset 0-99">
+      <button id="jumpGo">Go</button>
+    </div>
+    <p class="hint">Tap A&ndash;D to jump to your favourite presets. Press and hold A&ndash;D to save the current preset there.</p>
+  </section>
+
+  <section class="card">
+    <p class="label">Effects on / off</p>
+    <div class="fx" id="fx"></div>
+    <p class="hint">Each tap switches the block on or off. After a preset change the remote doesn't know the block's state yet, so the first tap turns it <b>on</b>.</p>
+  </section>
+
+  <details class="card">
+    <summary>Log and options</summary>
+    <label class="chk"><input type="checkbox" id="optSync" checked> Send the GP-5 hello message when it connects</label>
+    <label class="chk"><input type="checkbox" id="optTs"> Add a BLE-MIDI timestamp before F7 (try only if commands are logged as sent but the GP-5 doesn't react)</label>
+    <div id="log"></div>
+  </details>
+</main>
+
+<script>
+'use strict';
+
+// Standard Bluetooth LE MIDI service / characteristic (the GP-5 uses these).
+const MIDI_SVC = '03b80e5a-ede8-4b33-a751-6ce34ec4c700';
+const MIDI_CHR = '7772e5db-3868-4112-a1a9-f2669d106bf3';
+const GP5_HELLO = 'F0000E00010000000201020400F7';
+
+// GP-5 "select preset" SysEx. The two bytes after F0 are a checksum that is linear in the preset number;
+// these constants reproduce the community-published codes for presets 0-99.
+const CRC_BASE = 0x6C;
+const CRC_BITS = [0x16, 0x2C, 0x58, 0xB0, 0x67, 0xCE, 0x9B];
+function presetMsg(n) {
+  let c = CRC_BASE;
+  for (let k = 0; k < 7; k++) if (n & (1 << k)) c ^= CRC_BITS[k];
+  return new Uint8Array([0xF0, c >> 4, c & 15, 0, 1, 0, 0, 0, 6, 1, 1, 4, 3, n >> 4, n & 15, 0, 0, 0, 0, 0, 0, 0xF7]);
+}
+
+// Effect block on/off SysEx (community-published codes).
+const EFFECTS = [
+  ['NR',  'f0010c00010000000a0101040900000000000000000001000000000000f7', 'f0000a00010000000a0101040900000000000000000000000000000000f7'],
+  ['PRE', 'f0000f00010000000a0101040900010000000000000001000000000000f7', 'f0010900010000000a0101040900010000000000000000000000000000f7'],
+  ['DST', 'f0030a00010000000a0101040900020000000000000001000000000000f7', 'f0020c00010000000a0101040900020000000000000000000000000000f7'],
+  ['AMP', 'f0020900010000000a0101040900030000000000000001000000000000f7', 'f0030f00010000000a0101040900030000000000000000000000000000f7'],
+  ['CAB', 'f0050000010000000a0101040900040000000000000001000000000000f7', 'f0040600010000000a0101040900040000000000000000000000000000f7'],
+  ['EQ',  'f0040300010000000a0101040900050000000000000001000000000000f7', 'f0050500010000000a0101040900050000000000000000000000000000f7'],
+  ['MOD', 'f0070600010000000a0101040900060000000000000001000000000000f7', 'f0060000010000000a0101040900060000000000000000000000000000f7'],
+  ['DLY', 'f0060500010000000a0101040900070000000000000001000000000000f7', 'f0070300010000000a0101040900070000000000000000000000000000f7'],
+  ['RVB', 'f0080400010000000a0101040900080000000000000001000000000000f7', 'f0090200010000000a0101040900080000000000000000000000000000f7'],
+  ['NS',  'f0090700010000000a0101040900090000000000000001000000000000f7', 'f0080100010000000a0101040900090000000000000000000000000000f7'],
+];
+
+const $ = (id) => document.getElementById(id);
+const hexToBytes = (h) => new Uint8Array(h.replace(/\s+/g, '').match(/../g).map((x) => parseInt(x, 16)));
+const toHex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function log(msg) {
+  const el = $('log');
+  el.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(state, text) {
+  $('dot').className = 'dot' + (state === 'ok' ? ' ok' : state === 'busy' ? ' busy' : '');
+  $('status').textContent = text;
+  $('disconnect').disabled = state === 'bad';
+}
+
+// ---------- Bluetooth link with auto-reconnect ----------
+let device = null, chr = null, wantConnected = false, reconnecting = false;
+
+async function connectGatt() {
+  const name = device.name || 'GP-5';
+  setStatus('busy', `Connecting to ${name}...`);
+  let lastErr;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const server = await device.gatt.connect();
+      const svc = await server.getPrimaryService(MIDI_SVC);
+      const c = await svc.getCharacteristic(MIDI_CHR);
+      c.addEventListener('characteristicvaluechanged', () => {});
+      try { await c.startNotifications(); } catch (e) { /* not required for sending */ }
+      chr = c;
+      setStatus('ok', `Connected to ${name}. Ready.`);
+      log(`Connected to "${name}"`);
+      if ($('optSync').checked) await send(hexToBytes(GP5_HELLO), 'hello');
+      return;
+    } catch (e) {
+      lastErr = e;
+      log(`Connect attempt ${attempt} failed: ${e.message}`);
+      await sleep(700 * attempt);
+    }
+  }
+  chr = null;
+  setStatus('bad', `Could not connect: ${lastErr ? lastErr.message : 'unknown error'}`);
+  throw lastErr;
+}
+
+async function onDisconnected() {
+  chr = null;
+  if (!wantConnected) { setStatus('bad', 'Not connected.'); return; }
+  if (reconnecting) return;
+  reconnecting = true;
+  log('Connection lost - reconnecting...');
+  let delay = 1000;
+  while (wantConnected && device && !device.gatt.connected) {
+    setStatus('busy', 'Connection lost - reconnecting...');
+    try { await connectGatt(); break; } catch (e) { /* retry */ }
+    await sleep(delay);
+    delay = Math.min(delay * 2, 8000);
+  }
+  reconnecting = false;
+}
+
+async function chooseGp5() {
+  const filters = [{ services: [MIDI_SVC] }, { namePrefix: 'GP' }, { namePrefix: 'Valeton' }, { namePrefix: 'VALETON' }];
+  const t0 = Date.now();
+  let d;
+  try {
+    d = await navigator.bluetooth.requestDevice({ filters, optionalServices: [MIDI_SVC] });
+  } catch (e) {
+    if (e.name === 'NotFoundError') {
+      setStatus('bad', Date.now() - t0 < 400
+        ? 'No device list appeared. On iPhone, open this page in the Bluefy app; elsewhere use Chrome. Bluetooth must be on.'
+        : 'No GP-5 chosen. Hold PARA on the GP-5 until the Bluetooth icon blinks, then tap Connect again.');
+    } else {
+      setStatus('bad', `${e.name}: ${e.message}`);
+    }
+    return;
+  }
+  if (/foot|chocolate|m-?vave/i.test(d.name || '')) {
+    setStatus('bad', 'That is the Chocolate, not the GP-5. Tap Connect and choose the GP-5.');
+    return;
+  }
+  if (device && device !== d) disconnect();
+  usbOut = null;
+  device = d;
+  device.addEventListener('gattserverdisconnected', onDisconnected);
+  wantConnected = true;
+  try { await connectGatt(); } catch (e) { /* status already shown */ }
+}
+
+function disconnect() {
+  wantConnected = false;
+  usbOut = null;
+  if (device) {
+    device.removeEventListener('gattserverdisconnected', onDisconnected);
+    if (device.gatt.connected) device.gatt.disconnect();
+  }
+  chr = null;
+  setStatus('bad', 'Not connected.');
+}
+
+// ---------- Optional USB (computers / Android Chrome) ----------
+let usbOut = null;
+async function connectUsb() {
+  try {
+    const access = await navigator.requestMIDIAccess({ sysex: true });
+    const outs = [...access.outputs.values()];
+    log(`USB MIDI outputs: ${outs.map((o) => `"${o.name}"`).join(', ') || 'none'}`);
+    const pick = outs.find((o) => /gp-?5|valeton/i.test(o.name))
+      || outs.find((o) => !/microsoft|wavetable|midi through|usb-?midi|footctrl|chocolate/i.test(o.name));
+    if (!pick) { setStatus('bad', 'GP-5 not found on USB. Plug it in, turn it on, and try again.'); return; }
+    if (device) disconnect();
+    usbOut = pick;
+    setStatus('ok', `Connected by USB ("${pick.name}"). Ready.`);
+    if ($('optSync').checked) await send(hexToBytes(GP5_HELLO), 'hello');
+  } catch (e) {
+    setStatus('bad', `USB MIDI not available: ${e.message}`);
+  }
+}
+
+// ---------- Sending ----------
+let queue = Promise.resolve();
+function enqueue(fn) { const p = queue.then(fn); queue = p.catch(() => {}); return p; }
+
+function frame(msg) {
+  if (msg[0] === 0xF0 && $('optTs').checked) {
+    const p = new Uint8Array(msg.length + 3);
+    p[0] = 0x80; p[1] = 0x80; p.set(msg.subarray(0, msg.length - 1), 2);
+    p[p.length - 2] = 0x80; p[p.length - 1] = 0xF7;
+    return p;
+  }
+  const p = new Uint8Array(msg.length + 2);
+  p[0] = 0x80; p[1] = 0x80; p.set(msg, 2);
+  return p;
+}
+async function writeRaw(c, pkt) {
+  if (c.writeValueWithoutResponse) { try { await c.writeValueWithoutResponse(pkt); return; } catch (e) { /* fall back */ } }
+  if (c.writeValueWithResponse) { await c.writeValueWithResponse(pkt); return; }
+  await c.writeValue(pkt);
+}
+async function writeChunked(c, pkt) {
+  await writeRaw(c, pkt.subarray(0, 20));
+  for (let i = 20; i < pkt.length; i += 19) {
+    const part = pkt.subarray(i, i + 19);
+    const p = new Uint8Array(part.length + 1); p[0] = 0x80; p.set(part, 1);
+    await writeRaw(c, p);
+  }
+}
+
+function connected() { return !!usbOut || !!(chr && device && device.gatt.connected); }
+
+function send(msg, label) {
+  if (usbOut) {
+    try { usbOut.send(Array.from(msg)); log(`-> ${label} (USB)`); return Promise.resolve(true); }
+    catch (e) { log(`USB send failed: ${e.message}`); return Promise.resolve(false); }
+  }
+  if (!connected()) {
+    setStatus('bad', 'Not connected - tap Connect GP-5 first.');
+    log(`Not sent (not connected): ${label}`);
+    return Promise.resolve(false);
+  }
+  const pkt = frame(msg);
+  return enqueue(async () => {
+    try { await writeRaw(chr, pkt); }
+    catch (e1) {
+      log(`Write failed (${e1.message}); retrying in smaller packets`);
+      try { await writeChunked(chr, pkt); } catch (e2) { log(`Send failed: ${e2.message}`); return false; }
+    }
+    log(`-> ${label}  [${toHex(pkt)}]`);
+    return true;
+  });
+}
+
+// ---------- Presets ----------
+let current = null;
+const FAV_KEY = 'gp5remote.favs';
+let favs = [0, 1, 2, 3];
+try { const s = JSON.parse(localStorage.getItem(FAV_KEY)); if (Array.isArray(s) && s.length === 4) favs = s.map((n) => Math.max(0, Math.min(99, n | 0))); } catch (e) { /* defaults */ }
+
+async function selectPreset(n) {
+  n = ((n % 100) + 100) % 100;
+  const ok = await send(presetMsg(n), `Preset ${n}`);
+  if (ok) {
+    current = n;
+    $('curNum').textContent = n;
+    $('curCap').textContent = 'current preset';
+    resetEffects();
+    renderFavs();
+  }
+}
+
+function renderFavs() {
+  const box = $('favs');
+  box.textContent = '';
+  ['A', 'B', 'C', 'D'].forEach((k, i) => {
+    const b = document.createElement('button');
+    b.className = 'fav' + (current === favs[i] ? ' active' : '');
+    const kk = document.createElement('div'); kk.className = 'k'; kk.textContent = k;
+    const pp = document.createElement('div'); pp.className = 'p'; pp.textContent = `Preset ${favs[i]}`;
+    b.append(kk, pp);
+    addPressHandlers(b, () => selectPreset(favs[i]), () => {
+      if (current === null) { log('Select a preset first, then hold a letter to save it there.'); return; }
+      favs[i] = current;
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (e) { /* private mode */ }
+      log(`Saved preset ${current} to ${k}`);
+      renderFavs();
+    });
+    box.appendChild(b);
+  });
+}
+
+// Tap vs press-and-hold.
+function addPressHandlers(el, onTap, onHold) {
+  let timer = null, held = false;
+  el.addEventListener('pointerdown', () => {
+    held = false;
+    timer = setTimeout(() => { held = true; timer = null; onHold(); }, 650);
+  });
+  const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  el.addEventListener('pointerup', () => { if (timer) { cancel(); onTap(); } });
+  el.addEventListener('pointerleave', cancel);
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ---------- Effects ----------
+const fxState = EFFECTS.map(() => null); // null = unknown
+function renderEffects() {
+  const box = $('fx');
+  box.textContent = '';
+  EFFECTS.forEach(([name], i) => {
+    const b = document.createElement('button');
+    b.className = 'fxbtn' + (fxState[i] === true ? ' on' : '');
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = name;
+    const s = document.createElement('div'); s.className = 's';
+    s.textContent = fxState[i] === null ? 'tap = on' : fxState[i] ? 'ON' : 'OFF';
+    b.append(n, s);
+    b.addEventListener('click', async () => {
+      const turnOn = fxState[i] !== true;
+      const ok = await send(hexToBytes(turnOn ? EFFECTS[i][1] : EFFECTS[i][2]), `${name} ${turnOn ? 'on' : 'off'}`);
+      if (ok) { fxState[i] = turnOn; renderEffects(); }
+    });
+    box.appendChild(b);
+  });
+}
+function resetEffects() { fxState.fill(null); renderEffects(); }
+
+// ---------- Keep the screen awake ----------
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } }
+  catch (e) { /* not critical */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+// ---------- Wire up ----------
+if (!navigator.bluetooth) {
+  const box = $('unsupported');
+  box.hidden = false;
+  box.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    ? 'Safari and Chrome on iPhone cannot use Bluetooth. Install the free Bluefy app from the App Store and open this page in it.'
+    : 'This browser cannot use Bluetooth. Use Google Chrome, or Bluefy on iPhone.';
+  $('connect').disabled = true;
+}
+if (navigator.requestMIDIAccess) $('usb').hidden = false;
+
+$('connect').addEventListener('click', () => { keepAwake(); chooseGp5(); });
+$('usb').addEventListener('click', () => { keepAwake(); connectUsb(); });
+$('disconnect').addEventListener('click', disconnect);
+$('prev').addEventListener('click', () => selectPreset(current === null ? 0 : current - 1));
+$('next').addEventListener('click', () => selectPreset(current === null ? 0 : current + 1));
+$('jumpGo').addEventListener('click', () => {
+  const v = parseInt($('jumpIn').value, 10);
+  if (Number.isNaN(v) || v < 0 || v > 99) { log('Enter a preset number from 0 to 99'); return; }
+  selectPreset(v);
+  $('jumpIn').blur();
+});
+$('jumpIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('jumpGo').click(); });
+
+renderFavs();
+renderEffects();
+log('Ready. Connect the GP-5, then use the buttons.');
+</script>
+</body>
+</html>
